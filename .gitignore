@@ -3,7 +3,8 @@ __pycache__/
 .pytest_cache/
 
 # dados e graficos gerados pelos experimentos
-ig_starter/dados/
+# linha abaixo foi comentada, pois inclui os dados no repo
+# ig_starter/dados/          
 *.png
 
 # LaTeX
