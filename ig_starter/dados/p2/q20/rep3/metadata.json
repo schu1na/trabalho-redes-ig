@@ -1,0 +1,65 @@
+{
+  "args": {
+    "n": 1,
+    "cc": "reno",
+    "rtt_ms": "20",
+    "bw": 1.5,
+    "buffer": 20,
+    "qdisc": "pfifo",
+    "red": false,
+    "ecn": false,
+    "red_min": 0.2,
+    "red_max": 0.6,
+    "red_prob": 0.1,
+    "loss": 0.0,
+    "stagger": 0.0,
+    "duration": 200.0,
+    "interval": 0.01,
+    "qmon": true,
+    "ping": true,
+    "switch": "ovsbr",
+    "out": "dados/p2/q20/rep3",
+    "cli": false
+  },
+  "cc_por_fluxo": [
+    "reno"
+  ],
+  "rtt_prop_ms_por_fluxo": [
+    20.0
+  ],
+  "rtt_medido_ping_ms": {
+    "h1": 20.091
+  },
+  "flow_id_por_fluxo": {
+    "flow1": 50001
+  },
+  "interface_gargalo": "s1-eth2",
+  "comandos_tc": [
+    "tc qdisc del dev s1-eth2 root 2>/dev/null || true",
+    "tc qdisc add dev s1-eth2 root handle 1: htb default 10",
+    "tc class add dev s1-eth2 parent 1: classid 1:10 htb rate 1.5mbit",
+    "tc qdisc add dev s1-eth2 parent 1:10 handle 20: pfifo limit 20",
+    "[h1] tc qdisc del dev h1-eth0 root 2>/dev/null || true",
+    "[h1] tc qdisc add dev h1-eth0 root netem delay 20.0ms limit 100000"
+  ],
+  "tcp_rmem_wmem": "4096 8388608 33554432",
+  "estado_hosts": {
+    "tcp_rmem_receptor": "4096\t8388608\t33554432",
+    "tcp_wmem_emissor": "4096\t8388608\t33554432",
+    "qdisc_emissor": "qdisc noqueue 0: root refcnt 2",
+    "cc_padrao": "cubic"
+  },
+  "qdisc_gargalo": "qdisc htb 1: root refcnt 13 r2q 10 default 0x10 direct_packets_stat 0 direct_qlen 1000\n Sent 37551748 bytes 26707 pkt (dropped 224, overlimits 26642 requeues 0) \n backlog 0b 0p requeues 0\nqdisc pfifo 20: parent 1:10 limit 20p\n Sent 37551748 bytes 26707 pkt (dropped 224, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+  "kernel": "7.2.15-76070215-generic",
+  "mininet": "2.3.0",
+  "iperf3": "iperf 3.16 (cJSON 1.7.15)",
+  "python": "3.12.3",
+  "loadavg_fim": [
+    0.94580078125,
+    0.8671875,
+    0.6689453125
+  ],
+  "inicio_epoch": 1796875888.7418091,
+  "data": "2026-12-10T01:14:50",
+  "commit": "03413b9b3e96a29c9909867799f9796c2049c962"
+}
