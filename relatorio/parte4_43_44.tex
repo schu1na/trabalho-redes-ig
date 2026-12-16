@@ -1,0 +1,121 @@
+% =====================================================================
+%  Secoes 4.3 e 4.4 da Parte 4 (pronto para colar no main.tex do Overleaf)
+%  Compativel com o preambulo do relatorio (booktabs, amsmath, float, graphicx)
+%  Figura referenciada: figuras/p4-cycles-summary.png
+%    (gerada em ig_starter/p4-cycles-summary.png por analyze_p4_cycles.py)
+% =====================================================================
+
+\subsection{Questão 4.3}
+
+\medskip
+\noindent\textbf{Implementação de \texttt{detect\_backoffs}.}
+Para identificar automaticamente os instantes de redução de janela de cada fluxo, implementou-se a função \texttt{detect\_backoffs} em \texttt{ig\_metrics.py}. No kernel Linux utilizado nos experimentos (versão 6.8), dois comportamentos da pilha TCP exigem atenção na detecção:
+\begin{enumerate}
+    \item durante a recuperação de perda, o mecanismo \textit{Proportional Rate Reduction} (PRR, RFC~6937) reduz \texttt{cwnd} de forma gradual ao longo de aproximadamente um RTT; com amostragem a cada 10~ms, quedas abruptas entre duas amostras consecutivas são incomuns;
+    \item quando duas perdas sucessivas ocorrem no mesmo pico inteiro de \texttt{cwnd} em regime permanente, o novo valor de \texttt{ssthresh} coincide com o anterior, de modo que o campo \texttt{ssthresh\_pkts} não se altera apesar da ocorrência real do corte.
+\end{enumerate}
+
+Assim, a função \texttt{detect\_backoffs} combina dois sinais em uma máquina de estados por episódio de recuperação: (i) qualquer alteração válida de \texttt{ssthresh\_pkts} acompanhada de redução efetiva (incluindo a primeira definição após a saída do \textit{slow start}), e (ii) quedas acumuladas de \texttt{cwnd\_pkts} de pelo menos \texttt{drop\_frac} ($20\%$) em relação ao pico local recente, registrando o início da rampa descendente do PRR. Cada episódio é encerrado quando \texttt{cwnd} volta a crescer após o vale, evitando contagens duplicadas, e episódios cuja janela mínima atinge $\texttt{cwnd} \le 2$ são contabilizados separadamente como \textit{timeouts}.
+
+\medskip
+\noindent\textbf{Agrupamento em eventos e comparação de $\mathcal{U}$ antes e depois.}
+As rodadas obrigatórias ($n = 2$ fluxos TCP Reno, $C = 10\ \text{Mb/s}$, $\mathrm{RTT}_{\mathrm{prop}} = 40\ \text{ms}$, $B = 100$~pacotes, escalonamento de $15\ \text{s}$ e duração de $150\ \text{s}$ após o segundo fluxo) foram executadas em 5~repetições independentes (\texttt{rep1} a \texttt{rep5}). Em todas as repetições, a vazão agregada na janela comum foi de $9{,}56\ \text{Mb/s}$ (saturação efetiva do enlace de $10\ \text{Mb/s}$ descontados os cabeçalhos), a fila atingiu $100/100$~pacotes, o RTT medido por ping permaneceu em $40{,}04\text{--}40{,}05\ \text{ms}$ e a carga da CPU manteve-se baixa ($\texttt{loadavg} \le 0{,}69$ em 12~vCPUs).
+
+Após a entrada dos dois fluxos, o RTT suavizado medido (\texttt{srtt}) teve mediana de $130{,}1\text{--}131{,}3\ \text{ms}$ e percentil~90 de $157{,}6\text{--}158{,}2\ \text{ms}$ (atraso de fila máximo próximo de $120\ \text{ms}$). As reduções individuais dos dois fluxos foram agrupadas em eventos de perda com janela $\Delta = 2\,\mathrm{RTT}_{\mathrm{p90}} \approx 0{,}32\ \text{s}$. Para cada evento, avaliou-se $\mathcal{U}_{\mathrm{antes}}$ imediatamente antes do início da primeira redução ($t_{\mathrm{in\acute{\imath}cio}} - 30\ \text{ms}$) e $\mathcal{U}_{\mathrm{depois}}$ imediatamente após o término da rampa PRR de todos os fluxos atingidos naquele evento ($t_{\mathrm{fim,PRR}} + 30\ \text{ms}$).
+
+Ao longo das 5~repetições, após ambos os fluxos saírem do \textit{slow start} ($t \approx 16{,}02\ \text{s}$), foram identificados 176~eventos de perda em regime AIMD e nenhum \textit{timeout}. A Tabela~\ref{tab:q43} resume o comportamento de $\mathcal{U}$ separado pelo número de fluxos atingidos ($m$).
+
+\begin{table}[H]
+    \centering
+    \caption{Comparação de $\mathcal{U}$ antes e depois dos eventos de perda em regime AIMD (5~repetições, $n = 2$, Reno, $B = 100$).}
+    \label{tab:q43}
+    \small
+    \begin{tabular}{cccccc}
+        \toprule
+        Tipo de evento & Fluxos & Ocorrências & Fração & Mediana & Mediana $\mathcal{U}_{\mathrm{depois}}/\mathcal{U}_{\mathrm{antes}}$ \\
+        & ($m$) & (5 rep.) & (IC 95\%) & $|\Delta \mathcal{U}|$ & (CA puro, acima do piso) \\
+        \midrule
+        Sincronizado & 2 & 163 & $92{,}6\% \pm 3{,}0\%$ & $1{,}44 \times 10^{-4}$ & 0,915 \ (IQR $[0{,}816;\ 1{,}107]$) \\
+        Parcial      & 1 & 13  & $7{,}4\% \pm 3{,}0\%$  & $1{,}23 \times 10^{-1}$ & salto típico $5{,}5 \times 10^{-5} \to 0{,}1226$ \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.2cm}
+    \begin{minipage}{0.95\textwidth}
+        \footnotesize
+        \textit{Nota:} nenhum \textit{timeout} ocorreu nas 5~repetições. Na última coluna para eventos sincronizados, consideraram-se os $N = 59$ eventos em \textit{congestion avoidance} puro ($t > 18\ \text{s}$) com $\mathcal{U}_{\mathrm{antes}}$ acima do piso de filtro ($5{,}47 \times 10^{-4}$), cuja média de $\mathcal{U}_{\mathrm{depois}}/\mathcal{U}_{\mathrm{antes}}$ foi $0{,}943$.
+    \end{minipage}
+\end{table}
+
+\medskip
+\noindent\textbf{Avaliação da previsão (i) (``MD não muda $\mathcal{U}$'').}
+Os resultados confirmam a previsão teórica (i) sempre que o evento é sincronizado ($m = 2$, $92{,}6\%$ dos casos) e explicam exatamente por que ela falha nos demais eventos:
+\begin{itemize}
+    \item \textbf{Eventos sincronizados ($m = 2$):} a injustiça é essencialmente preservada. Acima do piso de quantização, os pontos $(\mathcal{U}_{\mathrm{antes}}, \mathcal{U}_{\mathrm{depois}})$ alinham-se à diagonal $\mathcal{U}_{\mathrm{depois}} = \mathcal{U}_{\mathrm{antes}}$ ao longo de quase quatro ordens de grandeza (painel esquerdo da Figura~\ref{fig:p4cycles}), com mediana de $\mathcal{U}_{\mathrm{depois}}/\mathcal{U}_{\mathrm{antes}} = 0{,}915$ (média $0{,}943$) e mediana de $|\Delta\mathcal{U}| = 1{,}44 \times 10^{-4}$. Pequenos desvios em relação a $1{,}0$ decorrem do arredondamento inteiro na divisão da \texttt{cwnd} por 2 e do leve desalinhamento ($\sim 10\text{--}30\ \text{ms}$) entre as recuperações PRR dos dois fluxos.
+    \item \textbf{Eventos parciais ($m = 1$):} todas as violações expressivas da previsão (i) em \textit{congestion avoidance} puro ocorreram quando \textbf{apenas 1 fluxo reduziu a janela}. Em 11 dos 13 eventos parciais, os fluxos encontravam-se praticamente empatados antes da perda ($\mathcal{U}_{\mathrm{antes}} \approx 5{,}5 \times 10^{-5}$, correspondente a janelas de $68$ e $67$~pacotes) e o corte unilateral levou o par a $x \approx (68, 34) \propto (2, 1)$, para o qual o valor teórico é $\mathcal{U} = 2\ln(1{,}5/\sqrt{2}) = 0{,}1178$ — muito próximo da mediana experimental de $\mathcal{U}_{\mathrm{depois}} = 0{,}1226$. Nos outros 2 eventos parciais (\texttt{rep2} em $t = 71{,}75\ \text{s}$ e \texttt{rep3} em $t = 24{,}71\ \text{s}$), o corte único atingiu justamente o fluxo de maior janela, reduzindo a assimetria ($\Delta\mathcal{U} = -0{,}0711$) ou invertendo-a ($\Delta\mathcal{U} = +0{,}0035$).
+\end{itemize}
+
+
+\subsection{Questão 4.4}
+
+\medskip
+\noindent\textbf{Critério de seleção de ciclos limpos e piso de quantização.}
+Nas 5~repetições, a soma média das janelas imediatamente antes das perdas foi de $135{,}21 \pm 0{,}11$~pacotes (IC 95%), em estreita concordância com a capacidade teórica $c = \mathrm{BDP} + B$ ($133{,}3$~pacotes para MTU de $1500$~bytes e $134{,}5$~pacotes para MSS TCP de $1448$~bytes). A janela média pré-perda por fluxo é, portanto, $\bar{w} \approx 67{,}6$~pacotes.
+
+Como \texttt{cwnd} assume apenas valores inteiros, para $n = 2$ fluxos com diferença inteira $\Delta w = |x_1 - x_2|$, a aproximação quadrática da Questão~3.2 fornece:
+\begin{equation}
+    \mathcal{U} \approx \left(\frac{\Delta w}{2\bar{w}}\right)^2 = (\Delta w)^2 \, \mathcal{U}_1,
+    \qquad \text{com } \mathcal{U}_1 = (2\bar{w})^{-2} \approx 5{,}47 \times 10^{-5}.
+\end{equation}
+Em regime permanente, como a soma pré-perda típica ($135$~pacotes) é ímpar, os dois fluxos estabilizam-se frequentemente em $(68, 67)$ ($\Delta w = 1$, $\mathcal{U} = 5{,}49 \times 10^{-5}$), o que ultrapassa ligeiramente $\mathcal{U}_1$ e produziria dezenas de razões artificiais $\mathcal{U}_{m+1}/\mathcal{U}_m = 1{,}000$ se o corte fosse aplicado exatamente em $1\,\mathcal{U}_1$. Para evitar essa região dominada pelo erro de arredondamento de $\pm 1$~pacote (e sempre bem acima do limite numérico $10^{-8}$), foram retidos apenas os ciclos $m \to m+1$ que satisfazem simultaneamente:
+\begin{enumerate}
+    \item ambos os fluxos já saíram do \textit{slow start} ($t_m \ge t_{\mathrm{fim,SS}} \approx 16{,}02\ \text{s}$), sem \textit{timeouts};
+    \item o evento $m$ é uma perda sincronizada ($m = 2$), hipótese sob a qual a previsão $\mathcal{U}_{m+1}/\mathcal{U}_m \to \beta^2$ é derivada;
+    \item $\mathcal{U}_m > 10\,\mathcal{U}_1$ e $\mathcal{U}_{m+1} > 10\,\mathcal{U}_1$ ($\approx 5{,}47 \times 10^{-4}$, equivalente a $|\Delta w| \ge 3{,}2$~pacotes).
+\end{enumerate}
+Uma análise de sensibilidade verificou que o resultado permanece em platô para limiares entre $10\,\mathcal{U}_1$ e $20\,\mathcal{U}_1$ ($0{,}2805 \pm 0{,}0380$ em $10\,\mathcal{U}_1$ e $15\,\mathcal{U}_1$; $0{,}2783 \pm 0{,}0397$ em $20\,\mathcal{U}_1$).
+
+\medskip
+\noindent\textbf{Resultados por repetição e comparação com $\beta^2 = 0{,}25$.}
+A Tabela~\ref{tab:q44} apresenta o número de ciclos limpos obtidos e as estatísticas da razão $\mathcal{U}_{m+1}/\mathcal{U}_m$ em cada uma das 5~repetições; a Figura~\ref{fig:p4cycles} ilustra ambos os resultados das Questões~4.3 e~4.4.
+
+\begin{table}[H]
+    \centering
+    \caption{Razão de contração por ciclo $\mathcal{U}_{m+1}/\mathcal{U}_m$ nos ciclos limpos sincronizados ($n = 2$, Reno, $B = 100$, filtro $10\,\mathcal{U}_1 \approx 5{,}47 \times 10^{-4}$).}
+    \label{tab:q44}
+    \small
+    \begin{tabular}{cccc}
+        \toprule
+        Repetição & Ciclos limpos & Média $\mathcal{U}_{m+1}/\mathcal{U}_m$ & Mediana $\mathcal{U}_{m+1}/\mathcal{U}_m$ \\
+        \midrule
+        \texttt{rep1} & 11 & 0,2658 & 0,2532 \\
+        \texttt{rep2} & 8  & 0,3338 & 0,2533 \\
+        \texttt{rep3} & 7  & 0,2775 & 0,2671 \\
+        \texttt{rep4} & 13 & 0,2579 & 0,2261 \\
+        \texttt{rep5} & 11 & 0,2676 & 0,2562 \\
+        \midrule
+        \textbf{Agregado (5 rep.)} & \textbf{50 ciclos} & $\boldsymbol{0{,}2805 \pm 0{,}0380}$ & \textbf{0,2384} \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.2cm}
+    \begin{minipage}{0.95\textwidth}
+        \footnotesize
+        \textit{Nota:} a média agregada e o intervalo de confiança de 95\% ($[0{,}2425;\ 0{,}3185]$, distribuição $t$ de Student com $4$~graus de liberdade) foram calculados sobre as médias das 5~repetições. No conjunto agregado dos 50~ciclos, obteve-se média $0{,}2767 \pm 0{,}0357$ e intervalo interquartil $[0{,}2157;\ 0{,}3082]$.
+    \end{minipage}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figuras/p4-cycles-summary.png}
+    \caption{Esquerda (Questão~4.3): comparação entre $\mathcal{U}$ antes da perda e após a recuperação PRR para eventos sincronizados ($m = 2$) e parciais ($m = 1$). Direita (Questão~4.4): razões por ciclo $\mathcal{U}_{m+1}/\mathcal{U}_m$ nos 50~ciclos limpos das 5~repetições, com faixa de IC~95\% comparada à previsão teórica $\beta^2 = 0{,}25$.}
+    \label{fig:p4cycles}
+\end{figure}
+
+Foram obtidos \textbf{50~ciclos limpos} no total (entre 7 e 13 por repetição). Esse volume expressivo deve-se ao fato de que, além do transiente inicial imposto pelo escalonamento de $15\ \text{s}$, os raros eventos parciais ($m = 1$) ocorridos durante a rodada reinjetam injustiça ($\mathcal{U} \approx 0{,}12$) e dão origem a novos transientes limpos de 3 a 4~ciclos em \textit{congestion avoidance} puro.
+
+A razão média entre as 5~repetições foi de $\boldsymbol{0{,}2805 \pm 0{,}0380}$ (IC~95\%: $[0{,}2425;\ 0{,}3185]$), intervalo que \textbf{contém o valor teórico $\beta^2 = 0{,}2500$} do TCP Reno. Dois detalhes finos observados nos dados reforçam a aderência à teoria:
+\begin{itemize}
+    \item no primeiro ciclo após o escalonamento ($t \approx 16{,}02\ \text{s}$, com $\mathcal{U}_0 \approx 0{,}72$), a razão medida situa-se sistematicamente em $0{,}17\text{--}0{,}20$, abaixo de $0{,}25$. Isso concorda com a não-linearidade exata de $\mathcal{U}(u) = -\ln(1 - u^2)$ fora do regime de pequenos desvios: para $\mathcal{U}_0 = 0{,}72$ ($u_0 \approx 0{,}716$), a contração ideal $u_1 = 0{,}5\,u_0 \approx 0{,}358$ prevê $\mathcal{U}_1/\mathcal{U}_0 = -\ln(1 - 0{,}358^2)/0{,}72 = 0{,}190$. Excluindo esse primeiro ciclo ($t_m > 18\ \text{s}$, $N = 45$~ciclos), a mediana global passa a ser exatamente $0{,}2532$ (média entre repetições $0{,}2924 \pm 0{,}0474$);
+    \item a média aritmética ligeiramente acima da mediana ($0{,}281$ vs.\ $0{,}238\text{--}0{,}253$) explica-se por poucos ciclos próximos ao limiar de quantização ($\Delta w \approx 5\text{--}11$~pacotes), nos quais uma flutuação de apenas $1\text{--}2$~pacotes decorrente da divisão inteira e do PRR eleva pontualmente a razão (como um evento na \texttt{rep2} em que $\mathcal{U}$ manteve-se em $1{,}37 \times 10^{-3}$, isto é, $\Delta w = 5 \to 5$).
+\end{itemize}

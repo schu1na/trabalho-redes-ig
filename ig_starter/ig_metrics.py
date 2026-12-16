@@ -118,16 +118,110 @@ def detect_backoffs(t, cwnd, ssthresh=None, drop_frac: float = 0.2,
     """Detecta reducoes de janela de UM fluxo.
 
     Parametros: t, cwnd (e opcionalmente ssthresh) de um fluxo, na ordem do CSV.
-    Regra sugerida: ha uma reducao na amostra k se ssthresh mudou, ou se
-    cwnd[k] < (1 - drop_frac) cwnd[k-1]. Atencao: no Linux a cwnd cai aos poucos durante
-    a recuperacao (PRR, RFC 6937), ao longo de ~1 RTT; amostrando a cada 10 ms, a queda
-    entre duas amostras seguidas costuma ser pequena. A mudanca de ssthresh e o sinal
-    mais confiavel. Uma reducao para cwnd <= timeout_cwnd e um timeout.
+    Combina dois sinais para lidar com o PRR do Linux (RFC 6937), que reduz cwnd
+    gradualmente ao longo de ~1 RTT:
+      1. Mudanca de ssthresh (inclusive primeira aparicao apos o slow start), desde
+         que corresponda a uma reducao real (ssthresh < pico ou cwnd cai abaixo do pico).
+      2. Queda acumulada de cwnd >= drop_frac em relacao ao pico local recente,
+         capturando reducoes em regime permanente em que ssthresh repete o mesmo
+         valor inteiro de um ciclo para o outro.
+
+    Cada episodio de recuperacao (descida ate o vale e retomada de crescimento) e
+    contado uma unica vez no instante de inicio da reducao. Episodios cuja janela
+    minima atinge cwnd <= timeout_cwnd sao separados em t_timeouts.
 
     Devolve (t_reducoes, t_timeouts), dois arrays de instantes em segundos.
     """
-    # TODO (Parte 4, pergunta 4.3)
-    raise NotImplementedError
+    t_arr = np.asarray(t, dtype=float)
+    c_arr = np.asarray(cwnd, dtype=float)
+    if ssthresh is None:
+        ss_arr = np.full(t_arr.shape, np.nan, dtype=float)
+    else:
+        ss_arr = pd.to_numeric(pd.Series(ssthresh), errors="coerce").to_numpy(dtype=float)
+
+    valid = np.isfinite(t_arr) & np.isfinite(c_arr)
+    t_arr = t_arr[valid]
+    c_arr = c_arr[valid]
+    ss_arr = ss_arr[valid]
+    if t_arr.size < 2:
+        return np.array([], dtype=float), np.array([], dtype=float)
+
+    reducoes: list[float] = []
+    timeouts: list[float] = []
+
+    in_drop = False
+    ep_start_idx = 0
+    ep_min_cwnd = np.inf
+    ep_peak_cwnd = c_arr[0]
+
+    peak_cwnd = c_arr[0]
+    peak_idx = 0
+    last_valid_ss = ss_arr[0] if np.isfinite(ss_arr[0]) else np.nan
+
+    def _close_episode() -> None:
+        nonlocal in_drop, peak_cwnd, peak_idx
+        if not in_drop:
+            return
+        # Filtra possiveis transicoes de ssthresh sem queda real (ex.: HyStart do CUBIC)
+        if ep_min_cwnd < ep_peak_cwnd or ep_min_cwnd <= timeout_cwnd:
+            t_ev = float(t_arr[ep_start_idx])
+            if ep_min_cwnd <= timeout_cwnd:
+                timeouts.append(t_ev)
+            else:
+                reducoes.append(t_ev)
+        in_drop = False
+
+    for k in range(1, t_arr.size):
+        ck = c_arr[k]
+        ssk = ss_arr[k]
+        ss_changed = False
+        if np.isfinite(ssk):
+            if not np.isfinite(last_valid_ss) or ssk != last_valid_ss:
+                ss_changed = True
+                last_valid_ss = ssk
+
+        if in_drop:
+            if ss_changed:
+                # Nova mudanca de ssthresh durante recuperacao:
+                # se escalou imediatamente para timeout no mesmo episodio, absorve;
+                # caso contrario fecha o episodio anterior e inicia um novo.
+                if ck <= timeout_cwnd and (t_arr[k] - t_arr[ep_start_idx]) < 0.05:
+                    ep_min_cwnd = min(ep_min_cwnd, ck)
+                    continue
+                _close_episode()
+                in_drop = True
+                ep_start_idx = k
+                ep_peak_cwnd = max(c_arr[k - 1], ck)
+                ep_min_cwnd = ck
+                continue
+
+            if ck <= ep_min_cwnd:
+                ep_min_cwnd = ck
+            else:
+                # cwnd voltou a crescer apos o vale: recuperacao terminou
+                _close_episode()
+                peak_cwnd = ck
+                peak_idx = k
+        else:
+            if ss_changed and (ssk < max(peak_cwnd, ck) or ck < peak_cwnd or ck <= timeout_cwnd):
+                in_drop = True
+                ep_start_idx = k
+                ep_peak_cwnd = max(peak_cwnd, ck)
+                ep_min_cwnd = ck
+                continue
+
+            if ck >= peak_cwnd:
+                peak_cwnd = ck
+                peak_idx = k
+            elif ck <= (1.0 - drop_frac) * peak_cwnd:
+                # Queda acumulada >= drop_frac sem mudanca de ssthresh (PRR com ssthresh repetido)
+                in_drop = True
+                ep_start_idx = min(peak_idx + 1, k)
+                ep_peak_cwnd = peak_cwnd
+                ep_min_cwnd = ck
+
+    _close_episode()
+    return np.asarray(reducoes, dtype=float), np.asarray(timeouts, dtype=float)
 
 
 def sync_estimate(backoffs: list[tuple[float, str]], n: int, delta: float) -> tuple[float, float]:
