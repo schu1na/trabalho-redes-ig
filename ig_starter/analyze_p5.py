@@ -104,10 +104,10 @@ def ols_log_log(p_vals: np.ndarray, w_vals: np.ndarray) -> dict[str, float]:
     # Metodo delta: d(-1/b)/db = 1/b^2
     se_alpha = se_slope / (slope ** 2)
     ci_alpha_delta = tc * se_alpha
-    # Tambem transforma os extremos do IC da inclinacao diretamente
+    # Tambem transforma os extremos do IC da inclinacao diretamente (slope < 0 => ordem invertida)
     slope_lo, slope_hi = slope - ci_slope, slope + ci_slope
-    alpha_from_slope_lo = (-1.0 / slope_hi) if slope_hi < 0 else float("nan")
-    alpha_from_slope_hi = (-1.0 / slope_lo) if slope_lo < 0 else float("nan")
+    alpha_from_slope_lo = (-1.0 / slope_lo) if slope_lo < 0 else float("nan")
+    alpha_from_slope_hi = (-1.0 / slope_hi) if slope_hi < 0 else float("nan")
 
     return {
         "n": n,
@@ -164,10 +164,18 @@ def analyze_run(run_dir: str, discard_s: float = 20.0) -> dict:
 
     qpath = os.path.join(run_dir, "queue.csv")
     q_max = None
+    q_max_steady = None
+    drop_netem_steady = None
     if os.path.exists(qpath):
         q = pd.read_csv(qpath)
         if len(q):
             q_max = int(q["backlog_pkts"].max())
+            q_st = q[q["t_s"] >= discard_s]
+            q_pre = q[q["t_s"] < discard_s]
+            if len(q_st):
+                q_max_steady = int(q_st["backlog_pkts"].max())
+                d_pre = int(q_pre["dropped"].iloc[-1]) if len(q_pre) else 0
+                drop_netem_steady = int(q_st["dropped"].iloc[-1]) - d_pre
 
     steady_dur_s = float(df_steady["t_s"].iloc[-1] - df_steady["t_s"].iloc[0])
     rtts_in_steady = steady_dur_s / (srtt_mean_ms * 1e-3) if srtt_mean_ms > 0 else float("nan")
@@ -198,8 +206,10 @@ def analyze_run(run_dir: str, discard_s: float = 20.0) -> dict:
         "retransmits_iperf": retrans,
         "netem_sent_pkts": sent_netem,
         "netem_dropped_pkts": drop_netem,
+        "netem_dropped_steady": drop_netem_steady,
         "p_empirico_netem": p_emp,
         "queue_max_pkts": q_max,
+        "queue_max_steady": q_max_steady,
         "loadavg_1m": float(meta.get("loadavg_fim", [np.nan])[0]),
     }
 
@@ -275,7 +285,7 @@ def main() -> int:
         evs = mean_ci95(grp["events_total_steady"])
         tos2 = mean_ci95(grp["timeouts_cwnd_le2_steady"])
         tos1 = mean_ci95(grp["timeouts_cwnd_eq1_steady"])
-        drops = mean_ci95(grp["netem_dropped_pkts"].dropna())
+        drops = mean_ci95(grp["netem_dropped_steady"].dropna()) if grp["netem_dropped_steady"].notna().any() else mean_ci95(grp["netem_dropped_pkts"].dropna())
         retrans = mean_ci95(grp["retransmits_iperf"].dropna())
         srtt = float(grp["srtt_mean_ms"].mean())
         cv_pct = 100.0 * ws["std"] / ws["mean"] if np.isfinite(ws["std"]) else float("nan")

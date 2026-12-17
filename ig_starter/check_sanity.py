@@ -118,11 +118,22 @@ def check_run(run_dir: str, mode: str = "auto", min_samples: int = 500) -> list[
             bmax = int(q["backlog_pkts"].max())
             bmean = float(q["backlog_pkts"].mean())
             drops = int(q["dropped"].iloc[-1])
-            print(f"   fila: media={bmean:.1f}, max={bmax}/{buf} pkts, dropped={drops}")
-            if mode == "bottleneck" and bmax < int(0.8 * buf):
-                erros.append(f"Fila nao encheu: max={bmax} pkts (esperado ~{buf})")
-            if mode == "loss" and bmax >= int(0.9 * buf):
-                erros.append(f"Possivel overflow de buffer no modo loss: max={bmax}/{buf}")
+            if mode == "loss":
+                q_steady = q[q["t_s"] >= 20.0]
+                bmax_st = int(q_steady["backlog_pkts"].max()) if len(q_steady) else bmax
+                bmean_st = float(q_steady["backlog_pkts"].mean()) if len(q_steady) else bmean
+                drops_pre = int(q[q["t_s"] < 20.0]["dropped"].iloc[-1]) if len(q[q["t_s"] < 20.0]) else 0
+                drops_st = drops - drops_pre
+                print(
+                    f"   fila: total max={bmax}/{buf} (dropped={drops}) | "
+                    f"t>=20s: media={bmean_st:.2f}, max={bmax_st}/{buf} pkts, dropped={drops_st}"
+                )
+                if bmax_st >= int(0.9 * buf):
+                    erros.append(f"Possivel overflow de buffer no modo loss (t>=20s): max={bmax_st}/{buf}")
+            else:
+                print(f"   fila: media={bmean:.1f}, max={bmax}/{buf} pkts, dropped={drops}")
+                if bmax < int(0.8 * buf):
+                    erros.append(f"Fila nao encheu: max={bmax} pkts (esperado ~{buf})")
 
     if erros:
         for e in erros:

@@ -1,0 +1,87 @@
+% =====================================================================
+%  Parte 5: Leis de Escala: Janela e Perda (Questoes 5.1 e 5.2)
+%  Compativel com o preambulo de relatorio/main.tex (booktabs, amsmath, float, graphicx)
+%  Figura referenciada: figuras/p5-scaling.png
+%    (gerada em ig_starter/figuras/p5-scaling.png por ./plot_all.sh)
+% =====================================================================
+
+\subsection{Questão 5.1}
+
+\medskip
+\noindent\textbf{Montagem experimental e validação de sanidade.}
+Para estimar o expoente de justiça $\alpha$ da lei de escala $\bar{w} \propto p^{-1/\alpha}$ no TCP Reno do kernel Linux~6.8, executaram-se rodadas com um único fluxo (\texttt{dumbbell.py --n 1 --cc reno}) através de um gargalo de capacidade alta ($C = 50\ \text{Mb/s}$), buffer grande ($B = 2000$~pacotes) e $\mathrm{RTT}_{\mathrm{prop}} = 100\ \text{ms}$, aplicando perda aleatória independente por pacote na saída do switch (\texttt{netem loss} em \texttt{s1-eth2}) para $p \in \{2\times 10^{-4},\ 10^{-3},\ 5\times 10^{-3},\ 2\times 10^{-2}\}$ (\texttt{--loss} igual a $0{,}02\%$, $0{,}1\%$, $0{,}5\%$ e $2{,}0\%$). Cada ponto foi repetido 3~vezes com duração de $200\ \text{s}$ (12~rodadas no total), descartando os primeiros $20\ \text{s}$ para o cálculo de $\bar{w}(p)$.
+
+Todas as 12~rodadas foram aprovadas na verificação de sanidade (\texttt{check\_sanity.py --mode loss}): a carga da CPU permaneceu baixa ($\texttt{loadavg} \le 0{,}63$ em 12~vCPUs), o RTT mínimo medido por ping ficou em $100{,}03\text{--}100{,}06\ \text{ms}$ e a vazão média variou de $0{,}90$ a $13{,}1\ \text{Mb/s}$, sempre muito abaixo do limite de $50\ \text{Mb/s}$. Um detalhe experimental importante ocorreu em $p = 2\times 10^{-4}$ (\texttt{rep2} e \texttt{rep3}): como a probabilidade de não ocorrer nenhuma perda nos primeiros $\sim 2400$ pacotes do \textit{slow start} é $(1 - 2\times 10^{-4})^{2400} \approx 62\%$, a janela inicial chegou a estourar o buffer de $2000$~pacotes nos primeiros segundos ($t < 5\ \text{s}$). Entretanto, na janela útil analisada ($t \ge 20\ \text{s}$), a ocupação média da fila permaneceu $\le 0{,}05$~pacotes (máximo de $17/2000$~pacotes em todas as 12~rodadas), garantindo que $100\%$ das perdas no regime estacionário fossem perdas aleatórias do \texttt{netem} e reforçando na prática a necessidade do descarte inicial de $20\ \text{s}$.
+
+\medskip
+\noindent\textbf{Resultados experimentais e ajuste log-log.}
+A Tabela~\ref{tab:p5-scaling} apresenta a janela média $\bar{w}(p)$ medida nas 3~repetições (com IC~95\% pela distribuição $t$ de Student com 2~graus de liberdade), comparada à lei de Mathis ($\bar{w}_{\mathrm{Mathis}} = \sqrt{3/2}/\sqrt{p} \approx 1{,}225/\sqrt{p}$), além do prefator empírico $K_{\mathrm{emp}} = \bar{w}\sqrt{p}$.
+
+\begin{table}[H]
+    \centering
+    \caption{Janela média $\bar{w}(p)$ (descartando os primeiros $20\ \text{s}$, 3~repetições por ponto), comparação com a lei de Mathis e eventos de perda (TCP Reno, $\mathrm{RTT}_{\mathrm{prop}} = 100\ \text{ms}$).}
+    \label{tab:p5-scaling}
+    \small
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{ccccccc}
+        \toprule
+        \shortstack{Perda $p$\\(\%)} &
+        \shortstack{$\bar{w}$ medido\\(IC 95\%, pkts)} &
+        \shortstack{CV\\(\%)} &
+        \shortstack{Mathis\\($1{,}225/\sqrt{p}$)} &
+        \shortstack{$K_{\mathrm{emp}}$\\($\bar{w}\sqrt{p}$)} &
+        \shortstack{Eventos \texttt{detect\_backoffs}\\(média em $180\ \text{s}$)} &
+        \shortstack{Descartes \texttt{netem}\\(média em $180\ \text{s}$)} \\
+        \midrule
+        $2\times 10^{-4}$ ($0{,}02\%$) & $90{,}41 \pm 20{,}28$ & $9{,}0\%$ & $86{,}60$ & $1{,}279$ & $32{,}0$ \ ($30\text{--}36$)   & $32{,}3$ \ ($30\text{--}36$) \\
+        $1\times 10^{-3}$ ($0{,}10\%$) & $42{,}35 \pm 4{,}82$  & $4{,}6\%$ & $38{,}73$ & $1{,}339$ & $66{,}3$ \ ($61\text{--}70$)   & $69{,}0$ \ ($62\text{--}73$) \\
+        $5\times 10^{-3}$ ($0{,}50\%$) & $17{,}88 \pm 2{,}97$  & $6{,}7\%$ & $17{,}32$ & $1{,}264$ & $138{,}0$ \ ($133\text{--}144$) & $154{,}3$ \ ($152\text{--}156$) \\
+        $2\times 10^{-2}$ ($2{,}00\%$) & $8{,}41 \pm 0{,}36$   & $1{,}7\%$ & $8{,}66$  & $1{,}189$ & $236{,}3$ \ ($234\text{--}238$) & $290{,}7$ \ ($287\text{--}293$) \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/p5-scaling.png}
+    \caption{Lei de escala janela média $\bar{w}(p)$ contra probabilidade de perda $p$ em escala log-log para o TCP Reno (3~repetições por ponto, descarte de $20\ \text{s}$). As barras verticais indicam o IC~95\%, comparadas ao ajuste log-log ($\hat{\alpha} = 1{,}94 \pm 0{,}15$, $R^2 = 0{,}9957$) e à lei teórica de Mathis ($\bar{w} = 1{,}22/\sqrt{p}$, $\alpha = 2$).}
+    \label{fig:p5-scaling}
+\end{figure}
+
+O ajuste linear de mínimos quadrados de $\ln \bar{w}$ contra $\ln p$ sobre as 12~rodadas forneceu:
+\begin{itemize}
+    \item \textbf{inclinação:} $-0{,}5169 \pm 0{,}0241$ (teoria: $-1/2 = -0{,}5000$), com coeficiente de determinação $R^2 = 0{,}9957$;
+    \item \textbf{expoente estimado (ajuste agregado das 12~rodadas):} $\hat{\alpha} = -1/\text{inclinação} = 1{,}935 \pm 0{,}090$ (intervalo transformado $[1{,}849;\ 2{,}029]$);
+    \item \textbf{expoente estimado por repetição:} $\hat{\alpha}_1 = 2{,}0070$ ($R^2 = 0{,}9972$), $\hat{\alpha}_2 = 1{,}8977$ ($R^2 = 0{,}9996$) e $\hat{\alpha}_3 = 1{,}9032$ ($R^2 = 0{,}9983$), resultando em média entre repetições $\boldsymbol{\hat{\alpha} = 1{,}936 \pm 0{,}153}$ (IC~95\%: $[1{,}783;\ 2{,}089]$).
+\end{itemize}
+
+Em ambos os critérios, o intervalo de confiança de 95\% \textbf{contém o valor teórico $\alpha = 2$} previsto para o TCP Reno. A aderência à lei de Mathis também é excelente em magnitude absoluta: todas as quatro barras de erro de IC~95\% interceptam a reta teórica $\bar{w} = 1{,}225/\sqrt{p}$ (Figura~\ref{fig:p5-scaling}), e o prefator médio empírico obtido forçando $\alpha = 2$ foi $K_{\mathrm{emp}} = 1{,}268$ (apenas $3{,}5\%$ acima da constante $1{,}225$ de Mathis). O leve desvio de $K_{\mathrm{emp}}$ para baixo em $p = 2\times 10^{-2}$ ($1{,}189$) explica-se pela maior frequência de perdas múltiplas em um mesmo RTT e por raros \textit{timeouts} quando a janela opera em torno de $8$~pacotes.
+
+\subsection{Questão 5.2}
+
+\medskip
+\noindent\textbf{Contagem de eventos de perda por ponto.}
+As duas últimas colunas da Tabela~\ref{tab:p5-scaling} comparam o número médio de eventos de redução de janela detectados por \texttt{detect\_backoffs} na janela útil ($180\ \text{s}$) com o número exato de pacotes descartados pelo \texttt{netem} no mesmo intervalo (extraído de \texttt{queue.csv}):
+\begin{itemize}
+    \item em $p = 2\times 10^{-4}$, cada rodada contém em média apenas \textbf{$32{,}0$ eventos de perda} ($30$, $30$ e $36$ nas 3~repetições), coincidindo quase 1-para-1 com os $32{,}3$ pacotes descartados pelo \texttt{netem} (e zero \textit{timeouts});
+    \item em $p = 1\times 10^{-3}$, são em média \textbf{$66{,}3$ eventos} ($61\text{--}70$) contra $69{,}0$ descartes (zero \textit{timeouts});
+    \item em $p = 5\times 10^{-3}$, são \textbf{$138{,}0$ eventos} ($133\text{--}144$) contra $154{,}3$ descartes (zero \textit{timeouts} com $\texttt{cwnd}=1$);
+    \item em $p = 2\times 10^{-2}$, ocorrem \textbf{$236{,}3$ eventos} ($234\text{--}238$) contra $290{,}7$ descartes. A diferença entre pacotes descartados ($291$) e reduções de janela ($236$) cresce com $p$ porque, a $p = 2\%$, múltiplos pacotes se perdem dentro de uma mesma janela/RTT de recuperação, e o TCP Linux com SACK/PRR absorve todas as perdas de um mesmo episódio em uma única redução de \texttt{cwnd}. Apenas nesse regime de alta perda aparecem raros \textit{timeouts} puros ($\texttt{cwnd} = 1$: $0$, $1$ e $1$ nas 3~repetições), além de $12\text{--}18$ cortes normais de \textit{Fast Recovery} que atingem o piso $\texttt{ssthresh} = \max(\lfloor \texttt{cwnd}/2 \rfloor, 2) = 2$.
+\end{itemize}
+
+\medskip
+\noindent\textbf{Compromisso entre duração do experimento e precisão de $\hat{\alpha}$.}
+Com $\mathrm{RTT}_{\mathrm{prop}} = 100\ \text{ms}$ (e \texttt{srtt} médio medido de $102{,}6\ \text{ms}$ nas 12~rodadas), cada janela estacionária de $180\ \text{s}$ compreende aproximadamente \textbf{$1754$~RTTs} ($1795$~RTTs em $p = 2\times 10^{-4}$ e $1704$~RTTs em $p = 2\times 10^{-2}$). Em contrapartida, o simulador numérico \texttt{simula\_aimd.py} executa $2\times 10^{5}$~RTTs por valor de $p$. No nosso experimento em tempo real, essa mesma amostragem exigiria:
+\begin{equation}
+    T_{\mathrm{equiv}} = 2\times 10^{5} \times 0{,}100\ \text{s} = 20\,000\ \text{s} \approx 5{,}56\ \text{horas por ponto de } p
+\end{equation}
+(ou $20\,527\ \text{s} \approx 5{,}70\ \text{horas}$ usando o \texttt{srtt} médio medido de $102{,}6\ \text{ms}$), o que totalizaria cerca de \textbf{$22{,}8$~horas} para uma única varredura dos 4~pontos — ou \textbf{$68$~horas} para 3~repetições — cerca de $114\times$ mais tempo do que os $180\ \text{s}$ úteis empregados aqui.
+
+O efeito estatístico dessa limitação de tempo aparece diretamente na largura das barras de erro da Figura~\ref{fig:p5-scaling} e no coeficiente de variação (CV) da Tabela~\ref{tab:p5-scaling}:
+\begin{itemize}
+    \item nos pontos de perda alta ($p = 2\times 10^{-2}$), os $\sim 236$~ciclos independentes por rodada já garantem ótima precisão ($\mathrm{CV} = 1{,}7\%$, meia-largura do IC~95\% de apenas $\pm 4{,}3\%$);
+    \item no extremo de perda baixa ($p = 2\times 10^{-4}$), a duração de $180\ \text{s}$ comporta apenas $\sim 32$~eventos de perda aleatórios por rodada. Como a taxa de eventos é proporcional a $\sqrt{p}/\mathrm{RTT}$ (pela lei de Mathis, $p\,\bar{w}/\mathrm{RTT} \propto \sqrt{p}/\mathrm{RTT}$), o desvio padrão relativo de $\bar{w}$ cresce como $1/\sqrt{N_{\mathrm{eventos}}} \propto p^{-1/4}$. De fato, em $p = 2\times 10^{-4}$ observou-se $\mathrm{CV} = 9{,}0\%$ e IC~95\% de $\pm 22{,}4\%$ ($90{,}4 \pm 20{,}3$~pacotes), sendo esse ponto extremo o principal responsável pela incerteza na inclinação da reta log-log e, consequentemente, na largura do IC~95\% de $\hat{\alpha}$ ($\pm 0{,}153$).
+\end{itemize}
+
+Para reduzir pela metade a incerteza de $\hat{\alpha}$ sem mudar o RTT, seria necessário quadruplicar o número de eventos no ponto mais lento ($p = 2\times 10^{-4}$), elevando sua duração de $200\ \text{s}$ para cerca de $800\ \text{s}$ (ou aumentando o número de repetições) — uma alocação adaptativa de tempo por valor de $p$ (mais tempo nos $p$ menores, menos nos $p$ maiores) que otimiza o compromisso entre tempo de máquina e precisão estatística.
