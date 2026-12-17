@@ -1,30 +1,40 @@
 #!/usr/bin/env bash
-# plot_all.sh -- regenera os graficos e as tabelas a partir dos dados brutos.
-# Nao roda o Mininet e nao precisa de sudo.
+# plot_all.sh -- regenera TODOS os graficos e tabelas (Partes 2, 4 e 5)
+# a partir dos dados brutos em dados/, sem rodar o Mininet e sem sudo.
 # Uso: ./plot_all.sh
-
-# para o script se algum comando der erro
 set -e
-
-# garante que o script roda na pasta onde ele esta, nao importa de onde voce o chame
 cd "$(dirname "$0")"
 
-# pasta onde os graficos vao ficar
 mkdir -p figuras
 
-# ---------- Parte 2 ----------
-# repete para os dois buffers (100 e 20)
+# ---------- Parte 2: Bufferbloat e dente de serra ----------
+echo "=== Parte 2 ==="
 for q in 100 20; do
-
-    # gera o grafico de cada uma das 3 repeticoes
     for i in 1 2 3; do
-        python3 plot_cwnd.py dados/p2/q$q/rep$i -o figuras/p2-q$q-rep$i.png
+        python3 plot_cwnd.py "dados/p2/q${q}/rep${i}" -o "figuras/p2-q${q}-rep${i}.png"
     done
-
-    # copia a repeticao 1 com o nome exigido pelo enunciado (grafico "oficial")
-    cp figuras/p2-q$q-rep1.png figuras/p2-q$q.png
-
+    cp "figuras/p2-q${q}-rep1.png" "figuras/p2-q${q}.png"
 done
-
-# calcula as tabelas (vao para a pasta tabelas_p2)
 python3 analise_p2.py
+
+# ---------- Parte 4: Decomposicao pitagorica (4.1 a 4.4) ----------
+echo ""
+echo "=== Parte 4 ==="
+if [ -d "dados/p4/reno-n2-B100/rep1" ]; then
+    python3 plot_cwnd.py dados/p4/reno-n2-B100/rep1 -o figuras/p4-cwnd-reno-n2-B100.png
+    python3 p4_decomp.py dados/p4/reno-n2-B100/rep1 figuras/p4-decomp-reno-n2-B100.png
+    python3 analyze_p4_cycles.py dados/p4/reno-n2-B100 --save-tables --plot figuras/p4-cycles-summary.png
+fi
+
+# ---------- Parte 5: Leis de escala janela x perda (5.1 e 5.2) ----------
+echo ""
+echo "=== Parte 5 ==="
+if compgen -G "dados/p5/reno-p*/rep*/metadata.json" > /dev/null; then
+    python3 analyze_p5.py dados/p5 --cc reno -o figuras/p5-scaling.png --save-tables
+else
+    echo "[aviso] dados/p5/reno-p* ainda nao encontrados; pulando Parte 5."
+fi
+
+echo ""
+echo "Graficos gerados em ig_starter/figuras/:"
+ls -1 figuras/

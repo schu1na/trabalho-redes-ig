@@ -1,50 +1,69 @@
-# Trabalho de Redes — IC/UFRJ
+# Trabalho de Redes 2026/2 — IC/UFRJ
 
 **Bufferbloat, controle de congestionamento e a geometria da informação do AIMD**
 
-Material de apoio do trabalho prático de Redes de Computadores. Os alunos usam o Mininet
-para emular um roteador gargalo e medir, no kernel Linux real, a janela de
-congestionamento de vários fluxos TCP. Depois testam previsões da geometria da informação
-do AIMD: a decomposição pitagórica da divergência de Itakura–Saito em injustiça +
-ineficiência, a contração da injustiça por β² a cada ciclo, as leis de escala janela ×
-perda e o efeito da sincronização de perdas sobre a justiça entre RTTs.
+Grupo: Anna Cristina Ferreira Alves, Fábio Correia Souza, Gabriel Santos Schuina, Júlia Vilela da Silva Brito e Vitória Frazão Batista.
 
-## Conteúdo
+---
 
-| pasta | o que tem |
+## Estrutura do Repositório
+
+| Caminho | Descrição |
 |---|---|
-| [`enunciado/`](enunciado/) | enunciado em LaTeX (`main.tex`) e em PDF (`enunciado.pdf`) |
-| [`ig_starter/`](ig_starter/) | código inicial: topologia haltere, monitor de cwnd, métricas, gráficos e verificações numéricas da teoria — ver o [README](ig_starter/README.md) |
+| `enunciado/` | Enunciado original em LaTeX (`main.tex`) e PDF (`enunciado.pdf`) |
+| `ig_starter/` | Scripts de emulação (Mininet), análise, automação (`run_p2.sh`, `run_p4.sh`, `run_p5.sh`, `plot_all.sh`), dados brutos (`dados/`) e tabelas |
+| `relatorio/` | Seções do relatório em LaTeX (prontas para integração no Overleaf) |
+| `ci/` | Validador de referência (`check_run.py`) |
+| `LICENSE` / `DATA_LICENSE` | Licenças do código (MIT) e dos dados (CC-BY 4.0) |
 
-O enunciado é autocontido: a teoria está na Seção 3 e as derivações no Apêndice C. O
-código da primeira parte (bufferbloat: `bufferbloat.py`, `run.sh`, `monitor.py`, …) é o
-do projeto de bufferbloat da disciplina, distribuído à turma pelo professor.
+---
 
-## Começo rápido
+## Ambiente e Pré-requisitos
 
-No Ubuntu 24.04 (testado; a VM Vagrant com Ubuntu 20.04 pode funcionar, mas não é testada):
+Testado em Ubuntu 24.04 (Mininet 2.3.0, Open vSwitch, `iperf3` 3.16, Python 3.12).
 
 ```bash
+sudo apt update
 sudo apt install mininet openvswitch-switch openvswitch-testcontroller iperf iperf3 \
      ethtool git python3-numpy python3-pandas python3-matplotlib
-git clone https://github.com/danielsadoc/trabalho-redes-ig
-cd trabalho-redes-ig/ig_starter
-sudo python3 dumbbell.py --n 2 --cc reno --rtt-ms 40 --bw 10 --buffer 100 \
-     --stagger 15 --duration 120 --qmon --out dados/teste
-python3 plot_cwnd.py dados/teste -o teste.png
+sudo modprobe -a sch_netem sch_red tcp_scalable
+sudo sysctl -w net.ipv4.tcp_no_metrics_save=1
 ```
 
-## Testes automáticos
+---
 
-* **Mininet (dumbbell.py)** roda a cada mudança no código: atraso por fluxo, RED, perda
-  aleatória e um cenário da Parte 4, com verificações de RTT, perdas e qdisc.
-* **Experimentos de referência** (disparo manual na aba *Actions*) roda versões curtas
-  das Partes 2, 4, 5 e 6 e guarda os dados como artefatos.
+## Reprodução dos Gráficos e Tabelas (sem Mininet / sem `sudo`)
 
-## Compilar o enunciado
+Para regenerar todos os gráficos obrigatórios (em `ig_starter/figuras/`) e todas as tabelas numéricas diretamente a partir dos CSVs brutos em `ig_starter/dados/`:
 
 ```bash
-cd enunciado && pdflatex main.tex && pdflatex main.tex
+cd ig_starter
+./plot_all.sh
 ```
 
-Também compila no Overleaf sem ajustes.
+Gráficos gerados em `ig_starter/figuras/`:
+- **Parte 2:** `p2-q20.png`, `p2-q100.png` (mais `rep1..rep3`) e tabelas em `ig_starter/tabelas_p2/`.
+- **Parte 4:** `p4-cwnd-reno-n2-B100.png` (4.1), `p4-decomp-reno-n2-B100.png` (4.2), `p4-cycles-summary.png` (4.3 e 4.4) e tabelas em `ig_starter/dados/p4/reno-n2-B100/`.
+- **Parte 5:** `p5-scaling.png` (5.1) e tabelas em `ig_starter/dados/p5/`.
+
+---
+
+## Reexecução Completa dos Experimentos no Mininet
+
+Cada script carrega os módulos/sysctls necessários, limpa o Mininet (`mn -c`), pula rodadas que já possuem `metadata.json` (retomada automática) e valida a sanidade de cada rodada (`check_sanity.py`):
+
+```bash
+cd ig_starter
+sudo ./run_p2.sh   # Parte 2: q=100 e q=20, 3 repeticoes (~20 min)
+sudo ./run_p4.sh   # Parte 4: Reno, n=2, B=100, stagger=15 s, dur=120 s, 3 repeticoes (~7 min)
+sudo ./run_p5.sh   # Parte 5: Reno, n=1, p in {2e-4, 1e-3, 5e-3, 2e-2}, 3 repeticoes (~40 min)
+```
+
+*(Para refazer do zero alguma rodada, remova a subpasta `rep*` correspondente antes de rodar o script.)*
+
+---
+
+## Licenças
+
+- **Código-fonte:** [MIT License](LICENSE)
+- **Dados brutos e tabelas (`ig_starter/dados/`, `ig_starter/tabelas_p2/`):** [CC-BY 4.0](DATA_LICENSE)
