@@ -1,20 +1,20 @@
 #!/bin/bash
-# Experimentos da Parte 4: decomposicao pitagorica (padrao: Reno, n=2, B=100, 5 repeticoes).
+# Experimentos da Parte 4: decomposicao pitagorica (padrao: Reno, n=2, B=100, 3 repeticoes).
 # Uso:
-#   sudo ./run_p4.sh                       # obrigatorio (5 reps, ~14 min)
-#   REPS=1 sudo ./run_p4.sh                # rodada piloto rapida (~2.8 min)
+#   sudo ./run_p4.sh                             # obrigatorio (3 reps x 135 s ~= 7 min)
+#   REPS=5 DUR=150 sudo ./run_p4.sh              # mais repeticoes / maior duracao
 #   CCS="reno cubic" NS="2 3" sudo ./run_p4.sh   # extensoes / bonus
 set -e
 cd "$(dirname "$0")"
 
-REPS=${REPS:-5}
+REPS=${REPS:-3}
 CCS=${CCS:-"reno"}
 NS=${NS:-"2"}
 BS=${BS:-"100"}
 RTT=${RTT:-40}          # ms, igual para todos os fluxos
 BW=${BW:-10}            # Mb/s
 STAGGER=${STAGGER:-15}  # s entre inicios dos fluxos
-DUR=${DUR:-150}         # s apos o inicio do ultimo fluxo (>= 120 s)
+DUR=${DUR:-120}         # s apos o inicio do ultimo fluxo (>= 120 s)
 
 # Garante modulos e sysctl exigidos pelo enunciado
 modprobe sch_netem 2>/dev/null || true
