@@ -489,35 +489,26 @@ congestionamento reage aos eventos de perda.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.98\textwidth]{figuras/p4-cwnd-reno-n2-B100.png}
-    \caption{Evolução das janelas dos dois fluxos TCP Reno na primeira repetição. Os marcadores indicam picos identificados imediatamente antes de reduções da janela.}
+    \caption{Evolução das janelas de congestionamento (\texttt{cwnd}) dos dois fluxos TCP Reno (painel superior) e da ocupação da fila do gargalo (painel inferior) na primeira repetição (\texttt{rep1}, gerada por \texttt{plot\_cwnd.py}). Os eventos de perda correspondem visualmente aos picos do dente de serra, quando a fila atinge o limite de 100~pacotes.}
     \label{fig:p4-cwnd}
 \end{figure}
 
-Os marcadores do gráfico representam candidatos a eventos de perda,
-identificados pela redução acentuada da janela de congestionamento.
-Após os primeiros ciclos, observa-se que os dois fluxos passam a operar
-com janelas de tamanhos próximos e, em grande parte do experimento,
-reduzem suas janelas em instantes semelhantes. Essa aproximação não é
-permanente: há eventos em que somente um dos fluxos apresenta redução,
-produzindo uma diferença temporária entre as janelas.
+Visualmente, os eventos de perda coincidem com as quedas abruptas de \texttt{cwnd} nos picos do dente de serra, sempre acompanhadas pela saturação da fila do gargalo em $100$~pacotes (painel inferior). Após a saída do \textit{slow start} do segundo fluxo (por volta de $t \approx 16{,}0\ \text{s}$), os dois fluxos convergem rapidamente para janelas próximas (em torno de $67\text{--}68$~pacotes no pico e $33\text{--}34$~pacotes no vale) e, na maioria dos ciclos, reduzem suas janelas de forma sincronizada. Essa aproximação não é permanente: em dois instantes da primeira repetição ($t \approx 33{,}6\ \text{s}$ e $t \approx 116{,}1\ \text{s}$), apenas o segundo fluxo sofre redução (evento parcial), gerando uma assimetria temporária entre as janelas que volta a decair nos ciclos seguintes.
 
 \subsection{Questão 4.2}
 
-Para analisar a distribuição da capacidade entre os fluxos, foram calculadas
-as métricas de injustiça $U$, ineficiência $I$ e distância total $D_{\mathrm{IS}}$.
-Como os dois fluxos possuem o mesmo RTT de propagação, foram utilizadas as
-janelas de congestionamento como medidas $x_1$ e $x_2$. Admitindo pacotes
-de 1.500 bytes, o produto banda--atraso corresponde a aproximadamente
-33,33 pacotes. Assim, a capacidade utilizada no modelo foi
-$c=\mathrm{BDP}+B\approx133{,}33$ pacotes, e o ponto ideal é
-$x^*=(c/2,c/2)$.
+Para analisar a distribuição da capacidade entre os fluxos, foram calculadas as métricas de injustiça $\mathcal{U}$, ineficiência $\mathcal{I}$ e distância total $D_{\mathrm{IS}}$ pelo script \texttt{p4\_decomp.py} (utilizando \texttt{ig\_metrics.py} sobre a grade alinhada de $10\ \text{ms}$). Como os dois fluxos possuem o mesmo RTT de propagação, utilizaram-se as janelas de congestionamento em pacotes como medidas $x_1$ e $x_2$ ($\mu = (1, 1)$). Admitindo pacotes de $1500$~bytes (MTU Ethernet), o produto banda--atraso é:
+\begin{equation}
+    \mathrm{BDP}_{\mathrm{MTU}} = \frac{10\times 10^6\ \text{bits/s} \times 0{,}040\ \text{s}}{1500 \times 8\ \text{bits}} \approx 33{,}33\ \text{pacotes},
+\end{equation}
+o que fornece $c = \mathrm{BDP}_{\mathrm{MTU}} + B \approx 133{,}33$~pacotes (para o MSS TCP efetivo de $1448$~bytes, $\mathrm{BDP}_{\mathrm{MSS}} \approx 34{,}53$~pacotes e $c_{\mathrm{MSS}} \approx 134{,}53$~pacotes), com ponto ideal $x^\star = (c/2, c/2)$.
 
-As métricas foram calculadas pelas expressões
+As métricas foram calculadas pelas expressões:
 \begin{align}
-U(x) &= 2\ln\!\left(\frac{(x_1+x_2)/2}{\sqrt{x_1x_2}}\right),\\
-I(x) &= 2(\rho-\ln\rho-1),
+\mathcal{U}(x) &= 2\ln\!\left(\frac{(x_1+x_2)/2}{\sqrt{x_1x_2}}\right),\\
+\mathcal{I}(x) &= 2(\rho-\ln\rho-1),
 \qquad \rho=\frac{x_1+x_2}{c},\\
-D_{\mathrm{IS}}(x\parallel x^*)
+D_{\mathrm{IS}}(x \| x^\star)
 &=\sum_{r=1}^{2}\left[\frac{x_r}{c/2}
 -\ln\!\left(\frac{x_r}{c/2}\right)-1\right].
 \end{align}
@@ -525,93 +516,129 @@ D_{\mathrm{IS}}(x\parallel x^*)
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.98\textwidth]{figuras/p4-decomp-reno-n2-B100.png}
-    \caption{Evolução da injustiça, da ineficiência e da distância total na primeira repetição. O eixo vertical utiliza escala logarítmica.}
+    \caption{Evolução da injustiça $\mathcal{U}(t)$, da ineficiência $\mathcal{I}(t)$ e da distância total $D_{\mathrm{IS}}(x(t) \| x^\star)$ na primeira repetição (\texttt{rep1}, gerada por \texttt{p4\_decomp.py}), com eixo vertical em escala logarítmica e $c = 133{,}3$~pacotes. Pontos de empate inteiro exato ($\mathcal{U} = 0$) não são exibidos na escala logarítmica.}
     \label{fig:p4-decomp}
 \end{figure}
 
-A Figura~\ref{fig:p4-decomp} mostra que a injustiça diminui à medida que
-as janelas se aproximam, enquanto a ineficiência oscila ao longo dos
-ciclos de congestionamento. Essa oscilação acompanha as reduções e os
-aumentos subsequentes das janelas. A identidade
-$D_{\mathrm{IS}}(x\parallel x^*)=U(x)+I(x)$ também foi verificada
-numericamente nas três repetições: o maior erro absoluto encontrado foi
-$7{,}22\times10^{-16}$, compatível com a precisão dos cálculos em ponto
-flutuante. Portanto, os dados confirmam a decomposição matemática
-empregada na análise.
+Comparando a capacidade teórica $c = \mathrm{BDP} + B$ com a soma empírica $\sum_r \texttt{cwnd}_r$ imediatamente antes das perdas em regime AIMD, obteve-se na primeira repetição ($28$~eventos) média de \textbf{$135{,}18 \pm 0{,}82$~pacotes} — diferença de $+1{,}85$~pacotes ($+1{,}4\%$) em relação a $c_{\mathrm{MTU}} = 133{,}3$~pacotes e de apenas $+0{,}65$~pacote ($+0{,}5\%$) em relação a $c_{\mathrm{MSS}} = 134{,}5$~pacotes. Agregando as três repetições, a soma pré-perda média foi de $135{,}16 \pm 0{,}05$~pacotes (IC~95\%), confirmando que $c = \mathrm{BDP} + B$ descreve com precisão a capacidade efetiva de pacotes em voo antes do descarte.
+
+A Figura~\ref{fig:p4-decomp} mostra que $\mathcal{U}(t)$ decai exponencialmente (em reta no gráfico semi-log) após o escalonamento inicial e após cada perda parcial ($t \approx 33{,}6\ \text{s}$ e $t \approx 116{,}1\ \text{s}$), estabilizando-se no piso de quantização inteira ($\mathcal{U} \approx 5{,}5\times 10^{-5}$ para diferença de $1$~pacote) entre $t \approx 58\ \text{s}$ e $t \approx 116\ \text{s}$. Já $\mathcal{I}(t)$ persiste oscilando ciclicamente entre aproximadamente $0$ e $2(0{,}5 - \ln 0{,}5 - 1) \approx 0{,}386$, refletindo a sondagem contínua de banda do TCP Reno. A identidade pitagórica $D_{\mathrm{IS}}(x \| x^\star) = \mathcal{U}(x) + \mathcal{I}(x)$ foi verificada numericamente em todas as três repetições: o maior erro absoluto encontrado foi \textbf{$2{,}22 \times 10^{-15}$}, compatível com a precisão de ponto flutuante IEEE~754.
 
 \subsection{Questão 4.3}
 
-A identificação automática dos eventos de redução da janela foi feita a
-partir das séries temporais de \texttt{cwnd\_pkts}, com consulta às mudanças
-de \texttt{ssthresh\_pkts} quando presentes. Foram considerados picos
-seguidos por reduções relevantes da janela, e os eventos dos dois fluxos
-foram agrupados quando ocorreram com diferença de até 0,25 segundo.
-A análise utilizou o instante anterior ao primeiro pico de cada evento
-e uma amostra após o período de redução das janelas. Esse procedimento é
-uma aproximação: a recuperação proporcional de taxa (PRR) pode distribuir
-a redução ao longo de várias amostras, e eventos consecutivos nem sempre
-modificam numericamente o valor de \texttt{ssthresh}.
+\medskip
+\noindent\textbf{Implementação de \texttt{detect\_backoffs}.}
+Para identificar automaticamente os instantes de redução de janela de cada fluxo, implementou-se a função \texttt{detect\_backoffs} em \texttt{ig\_metrics.py}. Na pilha TCP do Linux, dois comportamentos exigem atenção na detecção:
+\begin{enumerate}
+    \item durante a recuperação de perda, o mecanismo \textit{Proportional Rate Reduction} (PRR, RFC~6937) reduz \texttt{cwnd} de forma gradual ao longo de aproximadamente um RTT; com amostragem a cada 10~ms, quedas abruptas entre duas amostras consecutivas são incomuns;
+    \item quando duas perdas sucessivas ocorrem no mesmo pico inteiro de \texttt{cwnd} em regime permanente, o novo valor de \texttt{ssthresh} coincide com o anterior, de modo que o campo \texttt{ssthresh\_pkts} não se altera apesar da ocorrência real do corte.
+\end{enumerate}
 
-Entre 20 e 115 segundos, foram identificados 21 eventos de redução
-associados aos dois fluxos em cada uma das três repetições, além de
-1, 2 e 2 eventos individuais, respectivamente. Para os eventos conjuntos
-com valores de $U$ acima do nível adotado para reduzir o efeito de
-quantização, as razões medianas entre a injustiça posterior e a anterior
-foram aproximadamente 1,061, 1,000 e 1,006 nas repetições 1, 2 e 3.
-Esses valores indicam que a injustiça tende a variar pouco nas reduções
-compartilhadas, embora não permaneça exatamente constante na pilha TCP
-real. No mesmo conjunto de eventos, a ineficiência aumentou em torno
-de 0,37, em mediana.
+Assim, a função \texttt{detect\_backoffs} combina dois sinais em uma máquina de estados por episódio de recuperação: (i) qualquer alteração válida de \texttt{ssthresh\_pkts} acompanhada de redução efetiva (incluindo a primeira definição após a saída do \textit{slow start}), e (ii) quedas acumuladas de \texttt{cwnd\_pkts} de pelo menos \texttt{drop\_frac} ($20\%$) em relação ao pico local recente, registrando o início da rampa descendente do PRR. Cada episódio é encerrado quando \texttt{cwnd} volta a crescer após o vale, evitando contagens duplicadas, e episódios cuja janela mínima atinge $\texttt{cwnd} \le 2$ são contabilizados separadamente como \textit{timeouts}.
 
-O comportamento é diferente quando apenas um fluxo reduz sua janela de congestionamento. Na primeira repetição, por exemplo, um evento próximo de 33,48 segundos atingiu somente o segundo fluxo, fazendo com que $U$ passasse de aproximadamente 0,0020 para 0,1601 no intervalo observado. Nesse caso, a redução individual altera a proporção entre as janelas, acentuando a desigualdade entre os fluxos.
+\medskip
+\noindent\textbf{Agrupamento em eventos e comparação de $\mathcal{U}$ antes e depois.}
+As análises das Questões~4.3 e~4.4 foram conduzidas pelo script \texttt{analyze\_p4\_cycles.py} sobre o mesmo conjunto homogêneo de 3~repetições (\texttt{rep1} a \texttt{rep3}, kernel Linux \texttt{7.2.15-76070215-generic}) utilizado nas Questões~4.1 e~4.2 ($n = 2$ fluxos TCP Reno, $C = 10\ \text{Mb/s}$, $\mathrm{RTT}_{\mathrm{prop}} = 40\ \text{ms}$, $B = 100$~pacotes, escalonamento de $15\ \text{s}$ e duração de $120\ \text{s}$ após o segundo fluxo). Em todas as repetições, a vazão agregada na janela comum foi de $9{,}56\ \text{Mb/s}$ (saturação efetiva do enlace de $10\ \text{Mb/s}$ descontados os cabeçalhos), a fila atingiu $100/100$~pacotes, o RTT medido por ping permaneceu em $40{,}05\text{--}40{,}09\ \text{ms}$ e não houve saturação de CPU ($\texttt{loadavg} \le 1{,}55$).
 
-Esse comportamento difere do modelo ideal, no qual as reduções multiplicativas ocorrem de maneira sincronizada. Nos experimentos, as perdas não ocorrem sempre ao mesmo tempo para os dois fluxos, e a recuperação gradual das janelas contribui para as diferenças observadas entre eles.
+Após a entrada dos dois fluxos, o RTT suavizado medido (\texttt{srtt}) teve mediana de $130{,}4\text{--}131{,}4\ \text{ms}$ e percentil~90 de $157{,}6\text{--}157{,}9\ \text{ms}$ (atraso de fila máximo próximo de $120\ \text{ms}$). As reduções individuais dos dois fluxos foram agrupadas em eventos de perda com janela $\Delta = 2\,\mathrm{RTT}_{\mathrm{p90}} \approx 0{,}32\ \text{s}$. Para cada evento, avaliou-se $\mathcal{U}_{\mathrm{antes}}$ imediatamente antes do início da primeira redução ($t_{\mathrm{in\acute{\imath}cio}} - 30\ \text{ms}$) e $\mathcal{U}_{\mathrm{depois}}$ imediatamente após o término da rampa PRR de todos os fluxos atingidos naquele evento ($t_{\mathrm{fim,PRR}} + 30\ \text{ms}$).
 
-\subsection{Questão 4.4}
-
-Para estimar a razão $U_{m+1}/U_m$, foram consideradas as amostras
-imediatamente anteriores a perdas sincronizadas consecutivas. Foram
-excluídos os primeiros instantes do experimento, os pares separados
-por eventos individuais e os ciclos em que a injustiça já havia
-atingido valores próximos do nível de quantização das janelas.
-O critério numérico utilizado nesta análise foi
-$U>5\times10^{-4}$ nos dois instantes comparados. Com esses filtros,
-foram selecionados 5, 6 e 5 ciclos nas três repetições.
+Ao longo das 3~repetições, após ambos os fluxos saírem do \textit{slow start} ($t \approx 16{,}02\ \text{s}$), foram identificados 86~eventos de perda em regime AIMD e nenhum \textit{timeout}. A Tabela~\ref{tab:q43} resume o comportamento de $\mathcal{U}$ separado pelo número de fluxos atingidos ($m$).
 
 \begin{table}[H]
     \centering
-    \caption{Razão média de injustiça por ciclo nas três repetições.}
-    \label{tab:p4-razoes}
-    \begin{tabular}{lcc}
+    \caption{Comparação de $\mathcal{U}$ antes e depois dos eventos de perda em regime AIMD (3~repetições, $n = 2$, Reno, $B = 100$).}
+    \label{tab:q43}
+    \small
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{cccccc}
         \toprule
-        Repetição & Ciclos selecionados & \shortstack{Razão média\\$U_{m+1}/U_m$} \\
+        \shortstack{Tipo de\\evento} &
+        \shortstack{Fluxos\\($m$)} &
+        \shortstack{Ocorrências\\(3 rep.)} &
+        \shortstack{Fração\\(IC 95\%)} &
+        \shortstack{Mediana\\$|\Delta \mathcal{U}|$} &
+        \shortstack{Mediana $\mathcal{U}_{\mathrm{depois}}/\mathcal{U}_{\mathrm{antes}}$\\(CA puro, acima do piso)} \\
         \midrule
-        1 & 5 & 0,261 \\
-        2 & 6 & 0,271 \\
-        3 & 5 & 0,215 \\
+        Sincronizado & 2 & 78 & $90{,}7\% \pm 4{,}6\%$ & $1{,}35 \times 10^{-4}$ & $1{,}011$ \ (IQR $[0{,}933;\ 1{,}107]$) \\
+        Parcial      & 1 & 8  & $9{,}3\% \pm 4{,}6\%$  & $1{,}47 \times 10^{-1}$ & salto típico $1{,}6 \times 10^{-3} \to 0{,}1482$ \\
         \bottomrule
-    \end{tabular}
+    \end{tabular}%
+    }
+
+    \vspace{0.2cm}
+    \begin{minipage}{0.95\textwidth}
+        \footnotesize
+        \textit{Nota:} nenhum \textit{timeout} ocorreu nas 3~repetições. Na última coluna para eventos sincronizados, consideraram-se os $N = 32$ eventos em \textit{congestion avoidance} puro ($t > 18\ \text{s}$) com $\mathcal{U}_{\mathrm{antes}}$ acima do piso de filtro ($5{,}47 \times 10^{-4}$), cuja média de $\mathcal{U}_{\mathrm{depois}}/\mathcal{U}_{\mathrm{antes}}$ foi $1{,}008$.
+    \end{minipage}
 \end{table}
 
-A média das três estimativas foi 0,249, com intervalo de confiança
-de 95\% de aproximadamente $[0{,}176;\,0{,}322]$, calculado pela
-distribuição $t$ de Student a partir das médias das três repetições.
-Esse resultado é compatível com a previsão teórica do TCP Reno,
-$\beta^2=(1/2)^2=0{,}25$.
+\medskip
+\noindent\textbf{Avaliação da previsão (i) (``MD não muda $\mathcal{U}$'').}
+Os resultados confirmam a previsão teórica (i) sempre que o evento é sincronizado ($m = 2$, $90{,}7\%$ dos casos) e explicam exatamente quando e por que ela falha:
+\begin{itemize}
+    \item \textbf{Eventos sincronizados ($m = 2$):} a injustiça é preservada com alta fidelidade. Acima do piso de quantização, os pontos $(\mathcal{U}_{\mathrm{antes}}, \mathcal{U}_{\mathrm{depois}})$ alinham-se à diagonal $\mathcal{U}_{\mathrm{depois}} = \mathcal{U}_{\mathrm{antes}}$ ao longo de quase quatro ordens de grandeza (painel esquerdo da Figura~\ref{fig:p4cycles}), com mediana de $\mathcal{U}_{\mathrm{depois}}/\mathcal{U}_{\mathrm{antes}} = 1{,}011$ (média $1{,}008$) e mediana de $|\Delta\mathcal{U}| = 1{,}35 \times 10^{-4}$. Pequenas flutuações em torno de $1{,}0$ decorrem apenas do arredondamento inteiro na divisão da \texttt{cwnd} por 2 e do leve desalinhamento ($\sim 10\text{--}30\ \text{ms}$) entre as recuperações PRR dos dois fluxos.
+    \item \textbf{Eventos parciais ($m = 1$):} todas as violações expressivas da previsão (i) ocorreram quando \textbf{apenas 1 fluxo reduziu a janela} (8 de 8 eventos parciais, com $\Delta\mathcal{U}$ entre $+0{,}1225$ e $+0{,}2371$). Quando os fluxos estavam praticamente empatados antes da perda ($x \approx (68, 67)$, $\mathcal{U}_{\mathrm{antes}} \approx 5{,}5 \times 10^{-5}$), o corte unilateral levou o par a $x \approx (68, 34) \propto (2, 1)$, para o qual o valor teórico é $\mathcal{U} = 2\ln(1{,}5/\sqrt{2}) = 0{,}1178$ — compatível com os saltos medidos para $0{,}1226\text{--}0{,}1376$. Quando a perda parcial atingiu o fluxo que já possuía janela menor (\texttt{rep2} em $t = 24{,}62\ \text{s}$ e \texttt{rep3} em $t = 40{,}56\ \text{s}$), a assimetria amplificou-se ainda mais, elevando $\mathcal{U}_{\mathrm{depois}}$ para $0{,}24\text{--}0{,}27$.
+\end{itemize}
+
+\subsection{Questão 4.4}
+
+\medskip
+\noindent\textbf{Critério de seleção de ciclos limpos e piso de quantização.}
+Com a soma média pré-perda de $135{,}16 \pm 0{,}05$~pacotes nas 3~repetições, a janela média pré-perda por fluxo é $\bar{w} \approx 67{,}6$~pacotes. Como \texttt{cwnd} assume apenas valores inteiros, para $n = 2$ fluxos com diferença inteira $\Delta w = |x_1 - x_2|$, a aproximação quadrática da Questão~3.2 fornece:
+\begin{equation}
+    \mathcal{U} \approx \left(\frac{\Delta w}{2\bar{w}}\right)^2 = (\Delta w)^2 \, \mathcal{U}_1,
+    \qquad \text{com } \mathcal{U}_1 = (2\bar{w})^{-2} \approx 5{,}47 \times 10^{-5}.
+\end{equation}
+Em regime permanente, como a soma pré-perda típica ($135$~pacotes) é ímpar, os dois fluxos estabilizam-se frequentemente em $(68, 67)$ ($\Delta w = 1$, $\mathcal{U} = 5{,}49 \times 10^{-5}$), o que ultrapassa ligeiramente $\mathcal{U}_1$ e produziria dezenas de razões artificiais $\mathcal{U}_{m+1}/\mathcal{U}_m = 1{,}000$ se o corte fosse aplicado exatamente em $1\,\mathcal{U}_1$. Para evitar essa região dominada pelo arredondamento inteiro de $\pm 1$~pacote (e sempre bem acima do limite numérico $10^{-8}$), foram retidos apenas os ciclos $m \to m+1$ que satisfazem simultaneamente:
+\begin{enumerate}
+    \item ambos os fluxos já saíram do \textit{slow start} ($t_m \ge t_{\mathrm{fim,SS}} \approx 16{,}02\ \text{s}$), sem \textit{timeouts};
+    \item o evento $m$ é uma perda sincronizada ($m = 2$), hipótese sob a qual a previsão $\mathcal{U}_{m+1}/\mathcal{U}_m \to \beta^2$ é derivada;
+    \item $\mathcal{U}_m > 10\,\mathcal{U}_1$ e $\mathcal{U}_{m+1} > 10\,\mathcal{U}_1$ ($\approx 5{,}47 \times 10^{-4}$, equivalente a $|\Delta w| \ge 3{,}2$~pacotes).
+\end{enumerate}
+Uma análise de sensibilidade confirmou estabilidade total do estimador em platô para limiares de $5\,\mathcal{U}_1$ até $20\,\mathcal{U}_1$: $0{,}2589 \pm 0{,}0222$ em $5\,\mathcal{U}_1$ ($N = 32$) e exatamente $0{,}2611 \pm 0{,}0334$ ($N = 28$) para $10\,\mathcal{U}_1$, $15\,\mathcal{U}_1$ e $20\,\mathcal{U}_1$.
+
+\medskip
+\noindent\textbf{Resultados por repetição e comparação com $\beta^2 = 0{,}25$.}
+A Tabela~\ref{tab:q44} apresenta o número de ciclos limpos obtidos e as estatísticas da razão $\mathcal{U}_{m+1}/\mathcal{U}_m$ em cada repetição; a Figura~\ref{fig:p4cycles} resume graficamente as Questões~4.3 e~4.4.
+
+\begin{table}[H]
+    \centering
+    \caption{Razão de contração por ciclo $\mathcal{U}_{m+1}/\mathcal{U}_m$ nos ciclos limpos sincronizados ($n = 2$, Reno, $B = 100$, filtro $10\,\mathcal{U}_1 \approx 5{,}47 \times 10^{-4}$).}
+    \label{tab:q44}
+    \small
+    \begin{tabular}{cccc}
+        \toprule
+        Repetição & Ciclos limpos & Média $\mathcal{U}_{m+1}/\mathcal{U}_m$ & Mediana $\mathcal{U}_{m+1}/\mathcal{U}_m$ \\
+        \midrule
+        \texttt{rep1} & 10 & 0,2762 & 0,2625 \\
+        \texttt{rep2} & 10 & 0,2567 & 0,2289 \\
+        \texttt{rep3} & 8  & 0,2504 & 0,2273 \\
+        \midrule
+        \textbf{Agregado (3 rep.)} & \textbf{28 ciclos} & $\boldsymbol{0{,}2611 \pm 0{,}0334}$ & \textbf{0,2289} \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.2cm}
+    \begin{minipage}{0.95\textwidth}
+        \footnotesize
+        \textit{Nota:} a média agregada e o intervalo de confiança de 95\% ($[0{,}2277;\ 0{,}2945]$, distribuição $t$ de Student com $2$~graus de liberdade) foram calculados sobre as médias das 3~repetições. No conjunto agregado dos 28~ciclos, obteve-se média $0{,}2618 \pm 0{,}0274$ e intervalo interquartil $[0{,}2225;\ 0{,}2812]$.
+    \end{minipage}
+\end{table}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{figuras/p4-razoes-ciclo.png}
-    \caption{Razão de injustiça por ciclo nos trechos selecionados, comparada ao valor teórico de 0,25.}
-    \label{fig:p4-razoes}
+    \includegraphics[width=0.98\textwidth]{figuras/p4-cycles-summary.png}
+    \caption{Esquerda (Questão~4.3): comparação entre $\mathcal{U}$ antes da perda e após a recuperação PRR para eventos sincronizados ($m = 2$) e parciais ($m = 1$). Direita (Questão~4.4): razões por ciclo $\mathcal{U}_{m+1}/\mathcal{U}_m$ nos 28~ciclos limpos das 3~repetições, com faixa de IC~95\% comparada à previsão teórica $\beta^2 = 0{,}25$ (gerada por \texttt{analyze\_p4\_cycles.py}).}
+    \label{fig:p4cycles}
 \end{figure}
 
-A proximidade entre a estimativa e o valor esperado sugere que a
-contração da injustiça prevista pelo modelo AIMD também aparece nas
-medições da pilha TCP Linux. Essa conclusão deve ser interpretada com
-cautela, pois o número de ciclos selecionados é limitado e a escolha
-dos eventos depende de critérios de detecção e sincronização. A análise
-não demonstra que a razão seja exatamente 0,25 em todos os ciclos.
+Foram obtidos \textbf{28~ciclos limpos} no total (10 em \texttt{rep1}, 10 em \texttt{rep2} e 8 em \texttt{rep3}). Além do transiente inicial imposto pelo escalonamento de $15\ \text{s}$, os raros eventos parciais ($m = 1$) ocorridos ao longo da rodada reinjetam injustiça ($\mathcal{U} \approx 0{,}12\text{--}0{,}27$) e dão origem a novos transientes limpos de 3 a 4~ciclos em \textit{congestion avoidance} puro.
+
+A razão média entre as 3~repetições foi de $\boldsymbol{0{,}2611 \pm 0{,}0334}$ (IC~95\%: $[0{,}2277;\ 0{,}2945]$), intervalo centrado sobre o valor teórico $\beta^2 = 0{,}2500$ do TCP Reno. Dois detalhes finos observados nos dados reforçam a aderência à teoria:
+\begin{itemize}
+    \item no primeiro ciclo após o escalonamento ($t \approx 16{,}02\ \text{s}$, com $\mathcal{U}_0 \approx 0{,}72$), a razão medida situa-se sistematicamente em torno de $0{,}18$, abaixo de $0{,}25$. Isso concorda com a não-linearidade exata de $\mathcal{U}(u) = -\ln(1 - u^2)$ fora do regime de pequenos desvios: para $\mathcal{U}_0 = 0{,}72$ ($u_0 \approx 0{,}716$), a contração ideal $u_1 = 0{,}5\,u_0 \approx 0{,}358$ prevê $\mathcal{U}_1/\mathcal{U}_0 = -\ln(1 - 0{,}358^2)/0{,}72 = 0{,}190$. Excluindo esse primeiro ciclo ($t_m > 18\ \text{s}$, $N = 25$~ciclos), a mediana global passa a ser exatamente $0{,}2523$ (média entre repetições $0{,}2705 \pm 0{,}0350$);
+    \item a pequena dispersão positiva em alguns ciclos próximos ao limiar de quantização ($\Delta w \approx 5\text{--}11$~pacotes, onde a razão atinge pontualmente $\sim 0{,}40$) decorre do arredondamento inteiro da \texttt{cwnd} e de pequenas variações de $1\text{--}2$~pacotes na recuperação PRR.
+\end{itemize}
 
 
 
@@ -713,7 +740,7 @@ Os experimentos conduzidos no Mininet sobre a pilha TCP real do kernel Linux con
 
 \begin{itemize}
     \item \textbf{Bufferbloat e dente de serra (Parte~2):} aumentar o buffer de $q = 20$ para $q = 100$~pacotes manteve a vazão inalterada em $1{,}43\ \text{Mb/s}$ ($\approx 95\%$ da capacidade de $1{,}5\ \text{Mb/s}$), mas multiplicou o RTT médio de $133{,}06\ \text{ms}$ para $596{,}69\ \text{ms}$ (erro de $3\text{--}5\%$ em relação à estimativa $d_{\mathrm{prop}} + N_q L/R$). O dente de serra manteve razão vale/pico próxima de $\beta = 0{,}50$ e mediana próxima de $3/4$ do pico, evidenciando que ambos os buffers superam com folga o mínimo $B = \mathrm{BDP} = 2{,}5$~pacotes.
-    \item \textbf{Decomposição pitagórica e contração da injustiça (Partes~3 e~4):} a identidade $D_{\mathrm{IS}}(x \| x^\star) = \mathcal{U}(x) + \mathcal{I}(x)$ foi validada até a precisão de ponto flutuante. Com $n = 2$ fluxos escalonados ($B = 100$, $\mathrm{RTT}_{\mathrm{prop}} = 40\ \text{ms}$), as reduções multiplicativas sincronizadas preservam aproximadamente a injustiça $\mathcal{U}$ (razão pós/pré próxima de $1{,}0$), enquanto as violações expressivas ocorrem precisamente nos eventos parciais em que apenas um dos fluxos reduz a janela. Filtrando os ciclos limpos após o \textit{slow start} e acima do piso de quantização inteira da \texttt{cwnd}, a razão de contração por ciclo $\mathcal{U}_{m+1}/\mathcal{U}_m$ concentrou-se em torno de $\beta^2 = 0{,}25$ (com IC~95\% contendo o valor teórico), mesmo na presença de mecanismos reais do Linux como PRR e quantização inteira.
+    \item \textbf{Decomposição pitagórica e contração da injustiça (Partes~3 e~4):} a identidade $D_{\mathrm{IS}}(x \| x^\star) = \mathcal{U}(x) + \mathcal{I}(x)$ foi validada com erro máximo de $2{,}22 \times 10^{-15}$, e a soma pré-perda medida ($135{,}16 \pm 0{,}05$~pacotes) concordou com $c = \mathrm{BDP} + B$ ($133{,}3$~MTU / $134{,}5$~MSS). Com $n = 2$ fluxos escalonados ($B = 100$, $\mathrm{RTT}_{\mathrm{prop}} = 40\ \text{ms}$, 3~repetições), $90{,}7\% \pm 4{,}6\%$ dos 86~eventos AIMD foram sincronizados ($m = 2$, mediana de $\mathcal{U}_{\mathrm{depois}}/\mathcal{U}_{\mathrm{antes}} = 1{,}011$, média $1{,}008$), preservando a injustiça; todas as 8~violações expressivas ocorreram em eventos parciais ($m = 1$, $\Delta\mathcal{U} \in [+0{,}1225;\ +0{,}2371]$). Nos 28~ciclos limpos sincronizados acima do piso de quantização ($10\,\mathcal{U}_1 \approx 5{,}47 \times 10^{-4}$), a razão por ciclo foi $\mathcal{U}_{m+1}/\mathcal{U}_m = 0{,}2611 \pm 0{,}0334$ (IC~95\%: $[0{,}2277;\ 0{,}2945]$), centrada no valor teórico $\beta^2 = 0{,}2500$ do TCP Reno.
     \item \textbf{Lei de escala janela $\times$ perda (Parte~5):} ao longo de duas décadas de probabilidade de perda ($p \in [2\times 10^{-4},\ 2\times 10^{-2}]$), o TCP Reno seguiu fielmente a lei de potência $\bar{w} \propto p^{-1/\alpha}$, com $\hat{\alpha} = 1{,}936 \pm 0{,}153$ entre repetições (IC~95\%: $[1{,}783;\ 2{,}089]$, $R^2 = 0{,}9957$) e prefator empírico $K_{\mathrm{emp}} = 1{,}268$, em estreita concordância com $\alpha = 2$ e a constante $1{,}225$ da lei de Mathis. A contagem de eventos mostrou também o compromisso prático da emulação em tempo real: em $p = 2\times 10^{-4}$, cada janela útil de $180\ \text{s}$ reúne apenas $\sim 32$~perdas (gerando a maior incerteza relativa, $\mathrm{CV} = 9{,}0\%$), e reproduzir os $2\times 10^{5}$~RTTs do simulador exigiria cerca de $5{,}6\ \text{horas}$ por ponto de $p$.
 \end{itemize}
 
