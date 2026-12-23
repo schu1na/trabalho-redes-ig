@@ -328,29 +328,35 @@ Como o gargalo já se encontra ocupado, aumentar o tamanho da fila não altera a
 
 \medskip
 \noindent\textbf{(ii) Tamanho mínimo de buffer.}
-Para manter o gargalo continuamente ocupado, deseja-se que a ocupação ($\text{taxa de chegada} / \text{taxa de saída}$) seja próxima de~1, o que exige:
-
+Queremos o menor buffer que mantém o gargalo sempre ocupado. Com $W$ pacotes em voo e sem fila, a vazão é $W / \text{RTT}_{\text{prop}}$, limitada por $C$:
 \begin{equation}
-    \text{taxa de chegada} \ge \text{taxa de saída}.
+\text{vazão} = \min\!\left(C,\ \frac{W}{\text{RTT}_{\text{prop}}}\right)
 \end{equation}
 
-Sendo a taxa de saída $C = 1{,}5\ \text{Mb/s}$ e a taxa de chegada dada por $\text{janela} / \mathrm{RTT}_{\mathrm{prop}}$, temos:
-
+A vazão chega a $C$ se e somente se
 \begin{align}
-    \frac{\text{janela}}{\mathrm{RTT}_{\mathrm{prop}}} &\ge C, \\
-    \text{janela} &\ge C \cdot \mathrm{RTT}_{\mathrm{prop}} = \mathrm{BDP}.
+\frac{W}{\text{RTT}_{\text{prop}}} &\geq C \\
+W &\geq C \cdot \text{RTT}_{\text{prop}} = \text{BDP} \\
+W &\geq \text{BDP}.
 \end{align}
 
-Contudo, essa condição só se sustenta se a janela, após ser cortada pela metade em uma perda, continuar sendo pelo menos igual ao BDP. Como o pico ocorre em $\mathrm{BDP} + B$, a janela varia entre $(\mathrm{BDP} + B)/2$ e $\mathrm{BDP} + B$. Assim, no vale, é necessário que:
+Então o gargalo só fica ocioso se a janela cair abaixo de BDP. Logo, precisamos que a janela seja sempre pelo menos BDP.
 
-\begin{align}
-    \frac{\mathrm{BDP} + B}{2} &\ge \mathrm{BDP}, \\
-    B &\ge \mathrm{BDP}.
-\end{align}
+A janela varia de $(\text{BDP} + B)/2$ (logo depois da perda) até $\text{BDP} + B$ (no pico, quando a fila enche e há perda). Como o vale é o pior momento, precisamos que
+\begin{equation}
+\frac{\text{BDP} + B}{2} \geq \text{BDP},
+\end{equation}
+ou seja,
+\begin{equation}
+B \geq \text{BDP}.
+\end{equation}
 
-Sabendo que $\mathrm{BDP} = 2{,}5\ \text{pacotes}$, obtém-se $B \ge 2{,}5\ \text{pacotes}$. Portanto, o menor buffer capaz de manter o gargalo ocupado deve ser de, pelo menos, $2{,}5\ \text{pacotes}$.
+Com $\text{BDP} = 2{,}5$ pacotes, o menor buffer pela regra é
+\begin{equation}
+B \geq 2{,}5 \text{ pacotes.}
+\end{equation}
 
-Nos dados experimentais, o vale da janela com $q = 20$ foi de 11~pacotes — bem acima do BDP de $2{,}5$~pacotes — e a vazão ficou próxima de~$C$, o que é consistente com a regra. Entretanto, como ambos os buffers testados (20 e 100~pacotes) estão muito acima de $2{,}5$~pacotes, os dados não testam esse limite inferior. Pela regra, ambos são excessivos, pois aumentam o RTT sem proporcionar ganho de vazão.
+Nos dados, o vale da janela com $q = 20$ foi 11 pacotes, bem acima do BDP de 2,5, e a vazão ficou perto de $C$: isso é consistente com a regra. Mas os buffers testados (20 e 100) estão muito acima de 2,5 pacotes, então os dados não testam o limite. Pela regra, ambos são excessivos: aumentam o RTT sem ganho de vazão.
 
 % ==================================
 % PARTE 3
